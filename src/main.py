@@ -6,12 +6,14 @@ import sys
 from pathlib import Path
 from urllib.request import Request, urlopen
 
+from nomotoke import parse_nomotoke
 from top import parse_top
 from text import parse_text, print_text
 
 
 TOP_URL = "https://baseball.yahoo.co.jp/npb/"
 TEXT_URL_TEMPLATE = "https://baseball.yahoo.co.jp/npb/game/{gameid}/text"
+NOMOTOKE_URL = "https://dnomotoke.com/"
 TIMEOUT_SEC = 10
 
 
@@ -58,6 +60,20 @@ def process_text(src: Path | None, full: bool, long: bool, gameid: str | None):
         print(json.dumps(game, ensure_ascii=False, indent=2))
     else:
         print_text(game, long)
+
+
+def process_nomotoke(src: Path | None, full: bool):
+    if src is None:
+        html = fetch_html(NOMOTOKE_URL)
+    else:
+        html = src.read_text(encoding="utf-8")
+    articles = parse_nomotoke(html)
+
+    if full:
+        print(json.dumps(articles, ensure_ascii=False, indent=2))
+    else:
+        for article in articles:
+            print(f"{article['title']} {article['url']}")
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -113,6 +129,16 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
             args.long,
             args.gameid,
         ),
+    )
+
+    nomotoke_parser = subparsers.add_parser(
+        "nomotoke",
+        help="Process the Nomotoke top page.",
+    )
+    add_common_options(nomotoke_parser)
+    nomotoke_parser.set_defaults(
+        command="nomotoke",
+        handler=lambda args: process_nomotoke(args.src, args.full),
     )
 
     args = parser.parse_args(argv[1:])
