@@ -4,9 +4,10 @@ import argparse
 import json
 import sys
 from pathlib import Path
+from urllib.parse import urljoin
 from urllib.request import Request, urlopen
 
-from nomotoke import parse_nomotoke
+from nomotoke import parse_nomotoke, parse_nomotoke_body
 from top import parse_top
 from text import parse_text, print_text
 
@@ -62,18 +63,37 @@ def process_text(src: Path | None, full: bool, long: bool, gameid: str | None):
         print_text(game, long)
 
 
-def process_nomotoke(src: Path | None, full: bool):
+def process_nomotoke(src: Path | None, full: bool, number: int | None = None):
     if src is None:
         html = fetch_html(NOMOTOKE_URL)
     else:
         html = src.read_text(encoding="utf-8")
     articles = parse_nomotoke(html)
 
-    if full:
+    if number is not None:
+        if not 1 <= number <= len(articles):
+            raise SystemExit(
+                f"Article number {number} is out of range "
+                f"({len(articles)} articles)."
+            )
+
+        url = urljoin(NOMOTOKE_URL, articles[number - 1]["url"])
+        try:
+            body = parse_nomotoke_body(fetch_html(url))
+        except OSError as exc:
+            raise SystemExit(
+                f"Could not fetch article {number}: {exc}"
+            ) from exc
+        if not body:
+            raise SystemExit(
+                f"Could not extract the body of article {number}: {url}"
+            )
+        print(body)
+    elif full:
         print(json.dumps(articles, ensure_ascii=False, indent=2))
     else:
-        for article in articles:
-            print(f"{article['title']} {article['url']}")
+        for index, article in enumerate(articles, start=1):
+            print(f"[{index}] {article['title']} {article['url']}")
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -133,12 +153,20 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
 
     nomotoke_parser = subparsers.add_parser(
         "nomotoke",
-        help="Process the Nomotoke top page.",
+        help="List Nomotoke articles or display an article body.",
     )
     add_common_options(nomotoke_parser)
+    nomotoke_parser.add_argument(
+        "number",
+        nargs="?",
+        type=int,
+        help="Article number from the list (starting at 1).",
+    )
     nomotoke_parser.set_defaults(
         command="nomotoke",
-        handler=lambda args: process_nomotoke(args.src, args.full),
+        handler=lambda args: process_nomotoke(
+            args.src, args.full, args.number
+        ),
     )
 
     args = parser.parse_args(argv[1:])

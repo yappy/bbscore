@@ -25,3 +25,24 @@ def parse_nomotoke(html: str) -> list[dict[str, Any]]:
         })
 
     return articles
+
+
+def parse_nomotoke_body(html: str) -> str:
+    """Extract readable text from the article body."""
+    soup = BeautifulSoup(html, "html.parser")
+    body = soup.select_one("#main article .entry-content")
+    if body is None:
+        return ""
+
+    excluded = ".add, .wp-embedded-content, script, style, iframe, noscript"
+    for node in body.select(excluded):
+        node.decompose()
+
+    for node in body.select("br, p, div, blockquote, li, tr, h2, h3, h4"):
+        node.insert_before("\n")
+        node.insert_after("\n")
+    for cell in body.select("th, td"):
+        cell.insert_after(" ")
+
+    lines = body.get_text().splitlines()
+    return "\n".join(line.strip() for line in lines if line.strip())
