@@ -15,6 +15,7 @@ from text import parse_text, print_text
 TOP_URL = "https://baseball.yahoo.co.jp/npb/"
 TEXT_URL_TEMPLATE = "https://baseball.yahoo.co.jp/npb/game/{gameid}/text"
 NOMOTOKE_URL = "https://dnomotoke.com/"
+NOMOTOKE_DEFAULT_LIMIT = 20
 TIMEOUT_SEC = 10
 
 
@@ -92,7 +93,7 @@ def process_nomotoke(src: Path | None, full: bool, number: int | None = None):
     elif full:
         print(json.dumps(articles, ensure_ascii=False, indent=2))
     else:
-        for index, article in enumerate(articles, start=1):
+        for index, article in enumerate(articles[:NOMOTOKE_DEFAULT_LIMIT], start=1):
             print(f"[{index}] {article['title']} {article['url']}")
 
 
